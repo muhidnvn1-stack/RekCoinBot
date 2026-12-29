@@ -1,0 +1,66 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RekCoin</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<script src="config.js"></script>
+<style>
+body{margin:0;background:#07050f;color:#fff;font:16px system-ui;padding:16px 16px 90px}
+.coin{width:190px;height:190px;margin:12px auto;border-radius:50%;display:grid;place-content:center;text-align:center;color:#2b1a00;
+background:radial-gradient(circle at 35% 30%,#fff3b0,#f5b921 55%,#9a6500);border:8px double #ffe07a;box-shadow:0 0 50px #6d28d9}
+.coin b{font-size:36px}
+.card{background:#1a1033;border:1px solid #3b2475;border-radius:16px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+button{width:100%;min-height:52px;border:0;border-radius:14px;background:linear-gradient(90deg,#6d28d9,#0891ff);color:#fff;font:600 16px system-ui;margin:6px 0}
+button:disabled{opacity:.45}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#110a24;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;margin:0;font-size:12px}nav .on{color:#38d6ff;background:#1a1033}
+section{display:none}section.on{display:block}
+</style></head><body>
+<div id="msg" class="card">Yuklanmoqda…</div>
+<section id="s0" class="on"><h2 id="hi"></h2><div class="coin"><b id="bal">0</b>coin</div>
+<div class="card" id="stats"></div><button id="bonus" disabled>Kunlik bonus</button></section>
+<section id="s1"><h2>Vazifalar</h2><div class="card" id="adinfo"></div><button id="ad" disabled>Video ko‘rish</button>
+<div class="card" id="refinfo"></div><button class="share">Do‘st taklif qilish</button></section>
+<section id="s2"><h2>RekCoin</h2><div class="card" id="sum"></div><div id="hist"></div></section>
+<section id="s3"><h2>Profil</h2><img id="ava" width="72" height="72" style="border-radius:50%" alt="" hidden>
+<div class="card" id="prof"></div><button class="share">Referal havolani ulashish</button><h3>TOP 10</h3><div id="top"></div></section>
+<nav><button class="on">🧩<br>Xizmatlar</button><button>📋<br>Vazifalar</button><button>💎<br>RekCoin</button><button>👤<br>Profil</button></nav>
+<script>
+const API=(window.REK_API||'').replace(/\/+$/,''),
+ tg=window.Telegram?.WebApp||{ready(){},expand(){},initData:'',initDataUnsafe:{}},$=i=>document.getElementById(i);tg.ready();tg.expand();
+let d,ads;
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+async function api(p,method='GET',body){if(!tg.initData)throw Error('Ma’lumotlarni ko‘rish uchun ilovani Telegram botdan oching.');
+ if(location.hostname.endsWith('github.io')&&!API.startsWith('https://'))throw Error('Server ulanmagan: config.js ga server manzilini yozing.');
+ let r;try{r=await fetch(API+'/api/'+p,{method,headers:{'X-Init-Data':tg.initData},body:body&&JSON.stringify(body)})}catch(e){throw Error('Serverga ulanib bo‘lmadi. Internet va server manzilini tekshiring.')}
+ if(!r.ok)throw Error(await r.text());return r.json()}
+function list(id,rows){$(id).replaceChildren(...rows.map(t=>{const e=document.createElement('div');e.className='card';e.textContent=t;return e}))}
+async function load(){d=await api('me');const u=tg.initDataUnsafe.user||{};
+ $('hi').textContent='Salom, '+(u.first_name||'')+'!';$('bal').textContent=d.balance.toLocaleString();
+ $('stats').textContent=`Bugun: +${d.today} coin. Referallar: ${d.refs}`;
+ $('bonus').textContent=d.claimed?'Bugungi bonus olindi':`Kunlik bonus: +${d.bonus}`;$('bonus').disabled=d.claimed;
+ $('adinfo').textContent=(d.test?'TEST REJIMI, coin berilmaydi. ':'')+`Har bir video: ${d.reward} coin. Bugun: ${d.views}/${d.limit}`;$('ad').disabled=d.views>=d.limit;
+ $('refinfo').textContent=`Do‘stingiz 3 ta video ko‘rgach mukofot olasiz. Tasdiqlangan: ${d.paid}/${d.refs}`;
+ $('sum').textContent=`Balans: ${d.balance}. Jami kirim: ${d.earned}. Chiqim: ${d.spent}`;
+ list('hist',d.history.length?d.history.map(h=>`${h.amount>0?'+':''}${h.amount}  ${h.kind}, ${new Date(h.at*1000).toLocaleString()}`):['Hali operatsiya yo‘q. Kunlik bonusdan boshlang.']);
+ $('prof').textContent=`${u.first_name||''} ${u.username?'@'+u.username:''} | ID: ${d.id} | ${d.link}`;
+ if(u.photo_url){$('ava').src=u.photo_url;$('ava').hidden=false}
+ list('top',d.top.map((t,i)=>`${i+1}. ${t.name}: ${t.balance}`));say('')}
+document.querySelectorAll('nav button').forEach((b,i,all)=>b.onclick=()=>{all.forEach((x,j)=>{x.classList.toggle('on',i==j);$('s'+j).classList.toggle('on',i==j)})});
+document.querySelectorAll('.share').forEach(b=>b.onclick=()=>d&&tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(d.link)));
+$('bonus').onclick=async()=>{try{await api('bonus','POST');await load()}catch(e){say(e.message)}};
+$('ad').onclick=async()=>{$('ad').disabled=true;try{
+ if(!window.Adsgram)throw Error('AdsGram yuklanmadi. Internetni tekshirib qayta oching.');
+ ads=ads||Adsgram.init({blockId:d.block,debug:d.test});
+ const {sid}=await api('ad','POST');let r;
+ try{r=await ads.show()}catch(e){r=e||{}}
+ const done=r.done===true,error=r.error!==false;
+ const f=()=>api('ad/finish','POST',{sid,done,error});let s=(await f()).status;
+ if(!done||error)throw Error('Reklama mavjud emas yoki oxirigacha ko‘rilmadi');
+ say('Tekshirilmoqda…');
+ for(let i=0;i<5&&s=='open';i++){await new Promise(x=>setTimeout(x,2000));s=(await f()).status}
+ await load();say(s=='paid'?'Coin qo‘shildi':s=='test'?'Test reklama tugadi. Coin berilmaydi.':'Tasdiq hali kelmadi. Keyinroq balansni tekshiring.')}
+ catch(e){say(e.message)}
+ $('ad').disabled=!!d&&d.views>=d.limit};
+load().catch(e=>say(e.message));
+</script></body></html>
